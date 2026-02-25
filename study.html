@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Study Tracker Pro</title>
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+    body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: white;
+      padding: 15px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 22px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    input, select, button {
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+    }
+
+    input, select {
+      flex: 1 1 100%;
+    }
+
+    button {
+      background: #ffcc70;
+      font-weight: bold;
+      cursor: pointer;
+      flex: 1 1 100%;
+    }
+
+    button:hover {
+      background: #ffd98f;
+    }
+
+    .delete-btn {
+      background: #ff6b6b;
+      color: white;
+    }
+
+    .subject {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(8px);
+      border-radius: 15px;
+      padding: 15px;
+      margin-bottom: 20px;
+    }
+
+    .subject-header {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .subject-header h2 {
+      margin: 0;
+    }
+
+    .circle {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin: 10px auto;
+      transition: 0.5s;
+    }
+
+    .circle span {
+      background: #111;
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: gold;
+      color: black;
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .task {
+      margin: 6px 0;
+      font-size: 14px;
+    }
+
+    .task input[type="checkbox"] {
+      transform: scale(1.3);
+      margin-right: 6px;
+    }
+
+    .task-input-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    /* Desktop Adjustments */
+    @media (min-width: 768px) {
+
+      .top-bar {
+        flex-wrap: nowrap;
+      }
+
+      input, select, button {
+        flex: unset;
+      }
+
+      .subject-header {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .task-input-row {
+        flex-direction: row;
+      }
+
+    }
+
+  </style>
+</head>
+
+<body>
+
+<h1>🎯 Study Tracker Pro</h1>
+
+<div class="top-bar">
+  <input id="subjectName" placeholder="Subject Name">
+  <select id="theme">
+    <option value="#00f5a0">Mint</option>
+    <option value="#ff6b6b">Red</option>
+    <option value="#4facfe">Blue</option>
+    <option value="#feca57">Yellow</option>
+    <option value="#a55eea">Purple</option>
+  </select>
+  <button onclick="addSubject()">Add Subject</button>
+</div>
+
+<div id="subjects"></div>
+
+<script>
+
+let data = JSON.parse(localStorage.getItem("trackerData")) || [];
+render();
+
+function save() {
+  localStorage.setItem("trackerData", JSON.stringify(data));
+}
+
+function addSubject() {
+  const name = subjectName.value.trim();
+  const color = theme.value;
+  if (!name) return;
+
+  data.push({
+    id: Date.now(),
+    name,
+    color,
+    tasks: [],
+    dailyGoal: 0
+  });
+
+  save();
+  render();
+  subjectName.value = "";
+}
+
+function deleteSubject(id) {
+  if (!confirm("Delete this subject?")) return;
+  data = data.filter(s => s.id !== id);
+  save();
+  render();
+}
+
+function addTask(id) {
+  const text = document.getElementById("task-" + id).value.trim();
+  const weight = parseInt(document.getElementById("weight-" + id).value);
+  if (!text || weight <= 0) return;
+
+  const subject = data.find(s => s.id === id);
+  subject.tasks.push({ text, weight, done: false });
+
+  save();
+  render();
+}
+
+function toggle(subjectId, index) {
+  const subject = data.find(s => s.id === subjectId);
+  subject.tasks[index].done = !subject.tasks[index].done;
+  save();
+  render();
+}
+
+function setGoal(id, value) {
+  const subject = data.find(s => s.id === id);
+  subject.dailyGoal = parseInt(value) || 0;
+  save();
+}
+
+function calc(subject) {
+  let total = 0, done = 0;
+  subject.tasks.forEach(t => {
+    total += t.weight;
+    if (t.done) done += t.weight;
+  });
+  return total === 0 ? 0 : Math.round((done / total) * 100);
+}
+
+function badge(p) {
+  if (p >= 100) return "🏆 Master";
+  if (p >= 75) return "🔥 Almost There";
+  if (p >= 50) return "⚡ Halfway";
+  if (p >= 25) return "🌱 Started";
+  return "";
+}
+
+function render() {
+  const container = document.getElementById("subjects");
+  container.innerHTML = "";
+
+  data.forEach(subject => {
+    const percent = calc(subject);
+    const angle = percent * 3.6;
+    const badgeText = badge(percent);
+
+    const div = document.createElement("div");
+    div.className = "subject";
+
+    div.innerHTML = `
+      <div class="subject-header">
+        <h2 style="color:${subject.color}">${subject.name}</h2>
+
+        <div>
+          Daily Goal:
+          <input type="number" value="${subject.dailyGoal}"
+            onchange="setGoal(${subject.id}, this.value)"
+            style="width:70px">
+        </div>
+
+        <button class="delete-btn"
+          onclick="deleteSubject(${subject.id})">
+          ❌ Delete
+        </button>
+      </div>
+
+      <div class="circle"
+        style="background: conic-gradient(
+          ${subject.color} ${angle}deg,
+          #333 ${angle}deg
+        )">
+        <span>${percent}%</span>
+      </div>
+
+      ${badgeText ? `<div class="badge">${badgeText}</div>` : ""}
+
+      <div class="task-input-row">
+        <input id="task-${subject.id}" placeholder="Task">
+        <input id="weight-${subject.id}" type="number"
+          placeholder="Weight">
+        <button onclick="addTask(${subject.id})">
+          Add
+        </button>
+      </div>
+
+      <div>
+        ${subject.tasks.map((t,i)=>`
+          <div class="task">
+            <input type="checkbox"
+              ${t.done?"checked":""}
+              onchange="toggle(${subject.id},${i})">
+            ${t.text} <small>( ${t.weight} pts )</small>
+          </div>
+        `).join("")}
+      </div>
+    `;
+
+    container.appendChild(div);
+  });
+}
+
+</script>
+
+</body>
+</html>
